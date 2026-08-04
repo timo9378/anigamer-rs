@@ -13,7 +13,10 @@ fn make_jwt(payload: serde_json::Value) -> String {
 #[test]
 fn decode_valid() {
     let jwt = make_jwt(json!({"sub":"42","exp":1781125200}));
-    assert_eq!(decode_jwt_payload(&jwt), Some(json!({"sub":"42","exp":1781125200})));
+    assert_eq!(
+        decode_jwt_payload(&jwt),
+        Some(json!({"sub":"42","exp":1781125200}))
+    );
 }
 
 #[test]

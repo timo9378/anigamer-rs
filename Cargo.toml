@@ -1,6 +1,6 @@
 [package]
 name = "anigamer"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "Unofficial Rust SDK for ani.gamer.com.tw (Bahamut animation) — watch history, cover URLs, cookie auto-rotation"
 license = "MIT"
@@ -19,4 +19,7 @@ parking_lot = "0.12"
 tokio = { version = "1", features = ["time"] }
 
 [dev-dependencies]
-tokio = { version = "1", features = ["macros", "rt", "time"] }
+tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "time"] }
+# base_urls 的測試用。選 wiremock 是因為它自帶請求比對與「被呼叫幾次」的驗證——
+# 而「有沒有真的打到那個位址」正是這組測試要證明的事。
+wiremock = "0.6"

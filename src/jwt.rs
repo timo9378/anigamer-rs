@@ -17,7 +17,9 @@ pub fn decode_jwt_payload(jwt: &str) -> Option<serde_json::Value> {
     let b64 = payload.replace('-', "+").replace('_', "/");
     let pad = (4 - b64.len() % 4) % 4;
     let padded = format!("{b64}{}", "=".repeat(pad));
-    let bytes = base64::engine::general_purpose::STANDARD.decode(padded).ok()?;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(padded)
+        .ok()?;
     let json = String::from_utf8(bytes).ok()?;
     serde_json::from_str(&json).ok()
 }

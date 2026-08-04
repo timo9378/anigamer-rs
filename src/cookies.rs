@@ -7,8 +7,15 @@ use indexmap::IndexMap;
 pub type CookieJar = IndexMap<String, String>;
 
 /// Bahamut 認證所需的 7 個 cookie。
-pub const REQUIRED_BAHAMUT_COOKIES: [&str; 7] =
-    ["BAHAID", "BAHAHASHID", "BAHANICK", "BAHALV", "BAHAFLT", "BAHAENUR", "BAHARUNE"];
+pub const REQUIRED_BAHAMUT_COOKIES: [&str; 7] = [
+    "BAHAID",
+    "BAHAHASHID",
+    "BAHANICK",
+    "BAHALV",
+    "BAHAFLT",
+    "BAHAENUR",
+    "BAHARUNE",
+];
 
 /// 解析 `a=b; c=d` 形式的 cookie 字串（值內含 `=` 保留；malformed 段跳過）。
 pub fn parse_cookie_string(s: Option<&str>) -> CookieJar {
@@ -27,7 +34,10 @@ pub fn parse_cookie_string(s: Option<&str>) -> CookieJar {
 
 /// 序列化成 `a=b; c=d`（插入序）。
 pub fn serialize_cookies(jar: &CookieJar) -> String {
-    jar.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join("; ")
+    jar.iter()
+        .map(|(k, v)| format!("{k}={v}"))
+        .collect::<Vec<_>>()
+        .join("; ")
 }
 
 /// 解析單條 Set-Cookie 行 → `(name, value, deleted)`；malformed 回 None。
@@ -135,8 +145,18 @@ fn parse_http_date_ms(s: &str) -> Option<i64> {
 
 fn month_num(m: &str) -> Option<i64> {
     Some(match &m.to_lowercase()[..m.len().min(3)] {
-        "jan" => 1, "feb" => 2, "mar" => 3, "apr" => 4, "may" => 5, "jun" => 6,
-        "jul" => 7, "aug" => 8, "sep" => 9, "oct" => 10, "nov" => 11, "dec" => 12,
+        "jan" => 1,
+        "feb" => 2,
+        "mar" => 3,
+        "apr" => 4,
+        "may" => 5,
+        "jun" => 6,
+        "jul" => 7,
+        "aug" => 8,
+        "sep" => 9,
+        "oct" => 10,
+        "nov" => 11,
+        "dec" => 12,
         _ => return None,
     })
 }

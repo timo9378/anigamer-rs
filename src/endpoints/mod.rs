@@ -14,7 +14,11 @@ fn normalize_entry(raw: &serde_json::Value) -> HistoryEntry {
     let mut entry = HistoryEntry {
         anime_sn: raw.get("animeSn").and_then(|v| v.as_i64()).unwrap_or(0),
         video_sn: raw.get("videoSn").and_then(|v| v.as_i64()).unwrap_or(0),
-        title: raw.get("title").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+        title: raw
+            .get("title")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string(),
         episode: None,
         cover: None,
         duration: None,
@@ -27,13 +31,21 @@ fn normalize_entry(raw: &serde_json::Value) -> HistoryEntry {
         Some(serde_json::Value::Number(n)) => entry.episode = Some(n.to_string()),
         _ => {}
     }
-    if let Some(c) = raw.get("cover").and_then(|v| v.as_str()).filter(|s| !s.is_empty()) {
+    if let Some(c) = raw
+        .get("cover")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty())
+    {
         entry.cover = Some(c.to_string());
     }
     if let Some(d) = raw.get("duration").and_then(|v| v.as_f64()) {
         entry.duration = Some(d);
     }
-    if let Some(w) = raw.get("watchTime").and_then(|v| v.as_str()).filter(|s| !s.is_empty()) {
+    if let Some(w) = raw
+        .get("watchTime")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty())
+    {
         entry.watched_at = Some(w.to_string());
     }
     entry
@@ -41,12 +53,21 @@ fn normalize_entry(raw: &serde_json::Value) -> HistoryEntry {
 
 /// 抓單頁觀看歷史。Bahamut 每頁約 24 筆；`total_page` 告訴何時停。
 pub async fn fetch_history_page(ctx: &HttpContext, page: i64) -> Result<HistoryPage> {
-    let url = format!("https://api.gamer.com.tw/anime/v3/history.php?page={page}");
+    let url = format!("{}/anime/v3/history.php?page={page}", ctx.api_base);
     let data = bahamut_get_json(ctx, &url, None).await?;
     let raw_entries = data.pointer("/data/history").and_then(|v| v.as_array());
-    let entries = raw_entries.map(|a| a.iter().map(normalize_entry).collect()).unwrap_or_default();
-    let total_page = data.pointer("/data/totalPage").and_then(|v| v.as_i64()).unwrap_or(page);
-    Ok(HistoryPage { entries, page, total_page })
+    let entries = raw_entries
+        .map(|a| a.iter().map(normalize_entry).collect())
+        .unwrap_or_default();
+    let total_page = data
+        .pointer("/data/totalPage")
+        .and_then(|v| v.as_i64())
+        .unwrap_or(page);
+    Ok(HistoryPage {
+        entries,
+        page,
+        total_page,
+    })
 }
 
 #[derive(Debug, Clone)]
@@ -59,12 +80,18 @@ pub struct FetchAllHistoryOptions {
 
 impl Default for FetchAllHistoryOptions {
     fn default() -> Self {
-        Self { max_pages: 20, delay_ms: 500 }
+        Self {
+            max_pages: 20,
+            delay_ms: 500,
+        }
     }
 }
 
 /// 走完所有頁、回扁平去重陣列（key = `animeSn:videoSn`，首見為準＝最新觀看序）。
-pub async fn fetch_all_history(ctx: &HttpContext, opts: &FetchAllHistoryOptions) -> Result<Vec<HistoryEntry>> {
+pub async fn fetch_all_history(
+    ctx: &HttpContext,
+    opts: &FetchAllHistoryOptions,
+) -> Result<Vec<HistoryEntry>> {
     let mut seen: HashSet<(i64, i64)> = HashSet::new();
     let mut out: Vec<HistoryEntry> = Vec::new();
     let mut page = 1;
@@ -94,7 +121,7 @@ pub async fn fetch_all_history(ctx: &HttpContext, opts: &FetchAllHistoryOptions)
 
 /// 抓 animeRef 公開頁、擷取 og meta（cover/title/description）。
 pub async fn fetch_anime_info(ctx: &HttpContext, anime_sn: i64) -> Result<AnimeInfo> {
-    let url = format!("https://ani.gamer.com.tw/animeRef.php?sn={anime_sn}");
+    let url = format!("{}/animeRef.php?sn={anime_sn}", ctx.web_base);
     let html = bahamut_get(ctx, &url, Some(6000)).await?;
     Ok(AnimeInfo {
         anime_sn,
@@ -117,7 +144,10 @@ pub(crate) fn extract_meta(html: &str, property: &str) -> Option<String> {
     while let Some(pos) = hay[from..].find("<meta") {
         let start = from + pos;
         // meta tag 到 '>'
-        let end = hay[start..].find('>').map(|e| start + e + 1).unwrap_or(html.len());
+        let end = hay[start..]
+            .find('>')
+            .map(|e| start + e + 1)
+            .unwrap_or(html.len());
         let tag_lower = &hay[start..end];
         let tag_orig = &html[start..end];
         // 需同時含 property|name="X" 與 content="Y"，且 property 在 content 前（TS regex 語意）
@@ -160,13 +190,19 @@ mod tests {
     #[test]
     fn og_image_basic() {
         let html = r#"<html><head><meta property="og:image" content="https://x/cover.jpg"><meta property="og:title" content="標題"></head></html>"#;
-        assert_eq!(extract_meta(html, "og:image").as_deref(), Some("https://x/cover.jpg"));
+        assert_eq!(
+            extract_meta(html, "og:image").as_deref(),
+            Some("https://x/cover.jpg")
+        );
         assert_eq!(extract_meta(html, "og:title").as_deref(), Some("標題"));
     }
     #[test]
     fn name_variant_and_single_quotes() {
         let html = r#"<meta name='og:description' content='desc here'>"#;
-        assert_eq!(extract_meta(html, "og:description").as_deref(), Some("desc here"));
+        assert_eq!(
+            extract_meta(html, "og:description").as_deref(),
+            Some("desc here")
+        );
     }
     #[test]
     fn missing_returns_none() {

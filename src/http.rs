@@ -15,6 +15,11 @@ pub const DEFAULT_USER_AGENT: &str =
 /// cookie rotation 持久化 callback（收到 Set-Cookie 合併後觸發）。
 pub type CookiesRotatedCallback = std::sync::Arc<dyn Fn(&CookieJar) + Send + Sync>;
 
+/// API 服務的 base URL（`/anime/v3/*`）。
+pub const DEFAULT_API_BASE: &str = "https://api.gamer.com.tw";
+/// 公開網站的 base URL（`animeRef.php` 等 HTML 頁）。
+pub const DEFAULT_WEB_BASE: &str = "https://ani.gamer.com.tw";
+
 pub struct HttpContext {
     pub jar: Mutex<CookieJar>,
     pub client: reqwest::Client,
@@ -22,6 +27,12 @@ pub struct HttpContext {
     pub timeout_ms: u64,
     /// Bahamut 輪替 cookie 時呼叫（用來持久化到磁碟）。
     pub on_cookies_rotated: Option<CookiesRotatedCallback>,
+    /// 見 [`DEFAULT_API_BASE`]。存在的理由是**可測性**——位址寫死在 `format!` 裡的話，
+    /// 呼叫端沒有任何辦法用 mock server 攔下來（改 DNS 也不行，這兩個都是 https，
+    /// 憑證對不上）。預設值就是正式位址、編譯進去，所以正式路徑的行為完全不變。
+    pub api_base: String,
+    /// 見 [`DEFAULT_WEB_BASE`]。
+    pub web_base: String,
 }
 
 /// GET：塞當前 cookie jar、抓 Set-Cookie 回寫 jar、變動時觸發 callback。非 2xx → Err。
@@ -62,20 +73,32 @@ pub async fn bahamut_get(ctx: &HttpContext, url: &str, timeout_ms: Option<u64>) 
 
     let status = resp.status();
     if !status.is_success() {
-        return Err(Error::Http { status: status.as_u16(), url: url.to_string() });
+        return Err(Error::Http {
+            status: status.as_u16(),
+            url: url.to_string(),
+        });
     }
-    resp.text().await.map_err(|e| Error::Transport(e.to_string()))
+    resp.text()
+        .await
+        .map_err(|e| Error::Transport(e.to_string()))
 }
 
 /// `bahamut_get` + JSON parse + 錯誤信封處理（HTTP 200 + `{error:...}` → BahamutApiError）。
-pub async fn bahamut_get_json(ctx: &HttpContext, url: &str, timeout_ms: Option<u64>) -> Result<serde_json::Value> {
+pub async fn bahamut_get_json(
+    ctx: &HttpContext,
+    url: &str,
+    timeout_ms: Option<u64>,
+) -> Result<serde_json::Value> {
     let text = bahamut_get(ctx, url, timeout_ms).await?;
     let data: serde_json::Value = serde_json::from_str(&text).map_err(|_| Error::Parse)?;
     if let Some(err) = data.get("error").filter(|e| !e.is_null()) {
         return Err(Error::Api(BahamutApiError {
             code: err.get("code").and_then(|v| v.as_i64()),
             status: err.get("status").and_then(|v| v.as_str()).map(String::from),
-            message: err.get("message").and_then(|v| v.as_str()).map(String::from),
+            message: err
+                .get("message")
+                .and_then(|v| v.as_str())
+                .map(String::from),
         }));
     }
     Ok(data)
@@ -104,7 +127,11 @@ mod guard_tests {
     use crate::cookies::{parse_cookie_string, REQUIRED_BAHAMUT_COOKIES};
 
     fn full_jar() -> crate::cookies::CookieJar {
-        let s = REQUIRED_BAHAMUT_COOKIES.iter().map(|k| format!("{k}=v.x")).collect::<Vec<_>>().join("; ");
+        let s = REQUIRED_BAHAMUT_COOKIES
+            .iter()
+            .map(|k| format!("{k}=v.x"))
+            .collect::<Vec<_>>()
+            .join("; ");
         parse_cookie_string(Some(&s))
     }
 
