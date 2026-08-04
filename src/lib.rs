@@ -24,6 +24,7 @@ pub use cookies::{
 };
 pub use endpoints::FetchAllHistoryOptions;
 pub use errors::{BahamutApiError, Error, Result};
+pub use http::{DEFAULT_API_BASE, DEFAULT_WEB_BASE};
 pub use jwt::{check_jwt_expiry, check_jwt_expiry_default, decode_jwt_payload, JwtExpiry};
 pub use types::{AnimeInfo, HistoryEntry, HistoryPage};
 
